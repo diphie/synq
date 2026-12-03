@@ -1,0 +1,15 @@
+[package]
+name = "synq-devices"
+description = "Output device model, discovery and hot-plug diffing for synq"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["cpal-backend"]
+cpal-backend = ["dep:cpal"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+cpal = { workspace = true, optional = true }

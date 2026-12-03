@@ -69,25 +69,23 @@ impl Resampler {
         }
     }
 
-    /// Consume all of `input` (interleaved), writing into `out`.
-    /// Returns the number of output **frames** produced.
-    pub fn process(&mut self, input: &[f32], out: &mut [f32]) -> Result<usize, ResampleError> {
+    /// Forget all history (after an underrun / reconnect).
+    pub fn reset(&mut self) {
+        self.pos = HIST as f64;
+        self.hist = [[0.0; MAX_CHANNELS]; HIST];
+    }
+
+    /// Produce at most `out.len() / channels` frames from `input`.
+    ///
+    /// Returns `(frames_consumed, frames_produced)`. Input that was not
+    /// consumed must be presented again at the start of the next call
+    /// (the caller peeks, then skips `frames_consumed`).
+    pub fn process_limited(&mut self, input: &[f32], out: &mut [f32]) -> (usize, usize) {
         let c = self.channels;
         let n = input.len() / c;
-        let needed = Self::max_output_frames(n, self.ratio.max(1e-3));
-        // Cheap exact check: compute precisely how many frames will be made.
-        let limit = (HIST + n) as f64 - 2.0; // need floor(pos)+2 < HIST+n
-        let exact = if self.pos < limit {
-            ((limit - self.pos) / self.ratio).ceil() as usize
-        } else {
-            0
-        };
-        if out.len() / c < exact {
-            return Err(ResampleError::OutputTooSmall { needed: exact.min(needed), got: out.len() / c });
-        }
-
+        let max_out = out.len() / c;
         let mut produced = 0;
-        while ((self.pos as usize) + 2) < HIST + n {
+        while produced < max_out && ((self.pos as usize) + 2) < HIST + n {
             let i = self.pos as usize;
             let t = (self.pos - i as f64) as f32;
             for ch in 0..c {
@@ -100,17 +98,36 @@ impl Resampler {
             produced += 1;
             self.pos += self.ratio;
         }
-
-        // Slide history: last HIST frames of (hist ++ input).
+        // Frames that can never be needed again move into history.
+        let consumed = n.min((self.pos as usize).saturating_sub(1));
         let mut new_hist = [[0.0f32; MAX_CHANNELS]; HIST];
         for (k, nh) in new_hist.iter_mut().enumerate() {
-            let src = HIST + n - HIST + k; // virtual index
             for ch in 0..c {
-                nh[ch] = self.frame(input, src, ch);
+                nh[ch] = self.frame(input, consumed + k, ch);
             }
         }
         self.hist = new_hist;
-        self.pos -= n as f64;
+        self.pos -= consumed as f64;
+        (consumed, produced)
+    }
+
+    /// Consume all of `input` (interleaved), writing into `out`.
+    /// Returns the number of output **frames** produced, or an error if
+    /// `out` cannot hold them (never silently truncates).
+    pub fn process(&mut self, input: &[f32], out: &mut [f32]) -> Result<usize, ResampleError> {
+        let c = self.channels;
+        let n = input.len() / c;
+        let limit = (HIST + n) as f64 - 2.0; // need floor(pos)+2 < HIST+n
+        let exact = if self.pos < limit {
+            ((limit - self.pos) / self.ratio).ceil() as usize
+        } else {
+            0
+        };
+        if out.len() / c < exact {
+            return Err(ResampleError::OutputTooSmall { needed: exact, got: out.len() / c });
+        }
+        let (consumed, produced) = self.process_limited(input, out);
+        debug_assert_eq!(consumed, n);
         Ok(produced)
     }
 }

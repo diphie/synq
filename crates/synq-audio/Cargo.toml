@@ -1,0 +1,17 @@
+[package]
+name = "synq-audio"
+description = "Capture/output backends, per-device sync pipeline and fan-out for synq (Tauri-independent)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["cpal-backend"]
+cpal-backend = ["dep:cpal", "synq-devices/cpal-backend"]
+
+[dependencies]
+synq-sync = { path = "../synq-sync" }
+synq-devices = { path = "../synq-devices", default-features = false }
+thiserror.workspace = true
+tracing.workspace = true
+cpal = { workspace = true, optional = true }

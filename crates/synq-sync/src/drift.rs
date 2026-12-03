@@ -98,6 +98,11 @@ impl DriftController {
         self.nominal_ratio * (1.0 + self.correction_ppm * 1e-6)
     }
 
+    /// Change the fill target (frames) without resetting the integrator.
+    pub fn set_target(&mut self, frames: f64) {
+        self.cfg.target_frames = frames;
+    }
+
     /// Current correction in ppm (positive = consuming faster).
     pub fn correction_ppm(&self) -> f64 {
         self.correction_ppm

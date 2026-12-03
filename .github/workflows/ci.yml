@@ -1,0 +1,34 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - run: cargo test --workspace
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm --prefix ui ci && npm --prefix ui run build
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Compiles the Windows-only code paths (registry autostart) and runs every test.
+      - run: cargo test --workspace
+      - run: cargo build --release -p synq-cli
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: npm --prefix ui ci
+      - run: cargo tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synq-windows
+          path: |
+            target/release/synq-cli.exe
+            src-tauri/target/release/bundle/nsis/*.exe

@@ -3,7 +3,7 @@
 //! The audio callback holds an `Arc<DeviceStats>` and updates it with relaxed
 //! atomics; the UI/engine thread reads [`DeviceStats::snapshot`].
 
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncState {
@@ -35,6 +35,7 @@ pub struct DeviceStats {
     /// Drift correction in ppm × 1000 (signed).
     correction_mppm: AtomicI64,
     callbacks: AtomicU64,
+    priming: AtomicBool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,6 +45,8 @@ pub struct StatsSnapshot {
     pub offset_ms: f64,
     pub correction_ppm: f64,
     pub callbacks: u64,
+    /// True while the device is (re)filling its buffer and outputs silence.
+    pub priming: bool,
 }
 
 impl DeviceStats {
@@ -51,6 +54,9 @@ impl DeviceStats {
         self.callbacks.fetch_add(1, Ordering::Relaxed);
         self.offset_us.store((offset_ms * 1000.0) as i64, Ordering::Relaxed);
         self.correction_mppm.store((correction_ppm * 1000.0) as i64, Ordering::Relaxed);
+    }
+    pub fn set_priming(&self, priming: bool) {
+        self.priming.store(priming, Ordering::Relaxed);
     }
     pub fn record_underrun(&self) {
         self.underruns.fetch_add(1, Ordering::Relaxed);
@@ -65,6 +71,7 @@ impl DeviceStats {
             offset_ms: self.offset_us.load(Ordering::Relaxed) as f64 / 1000.0,
             correction_ppm: self.correction_mppm.load(Ordering::Relaxed) as f64 / 1000.0,
             callbacks: self.callbacks.load(Ordering::Relaxed),
+            priming: self.priming.load(Ordering::Relaxed),
         }
     }
 }
@@ -103,7 +110,7 @@ mod tests {
     #[test]
     fn classification_thresholds() {
         let t = Thresholds::default();
-        let mk = |o| StatsSnapshot { underruns: 0, overruns: 0, offset_ms: o, correction_ppm: 0.0, callbacks: 1 };
+        let mk = |o| StatsSnapshot { underruns: 0, overruns: 0, offset_ms: o, correction_ppm: 0.0, callbacks: 1, priming: false };
         assert_eq!(mk(0.2).classify(t), SyncState::Locked);
         assert_eq!(mk(-4.0).classify(t), SyncState::Correcting);
         assert_eq!(mk(25.0).classify(t), SyncState::OutOfSync);

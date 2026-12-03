@@ -1,0 +1,24 @@
+[package]
+name = "synq-core"
+description = "synq application logic: settings, engine controller, status model (Tauri-independent)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["system-backends"]
+system-backends = ["synq-audio/cpal-backend", "synq-devices/cpal-backend"]
+
+[dependencies]
+synq-sync = { path = "../synq-sync" }
+synq-devices = { path = "../synq-devices", default-features = false }
+synq-audio = { path = "../synq-audio", default-features = false }
+synq-platform = { path = "../synq-platform" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std"] }
+
+[dev-dependencies]
+tempfile = "=3.10.1"

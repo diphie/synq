@@ -1,0 +1,15 @@
+[package]
+name = "synq-cli"
+description = "Headless synq: list devices and run the sync engine without the GUI (also the hardware test tool)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "synq-cli"
+path = "src/main.rs"
+
+[dependencies]
+synq-core = { path = "../synq-core" }
+synq-devices = { path = "../synq-devices" }
+synq-platform = { path = "../synq-platform" }

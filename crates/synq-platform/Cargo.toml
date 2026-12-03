@@ -1,0 +1,12 @@
+[package]
+name = "synq-platform"
+description = "OS integration for synq: autostart registration, config/log directories"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
