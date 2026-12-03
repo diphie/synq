@@ -79,7 +79,8 @@ fn refresh_tray(app: &AppHandle) {
     let st = shared.app.status();
     let on = st.sync_enabled;
     let running = on && matches!(st.state, synq_core::status::EngineState::Running);
-    if let Some(t) = shared.tray.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+    let tray_guard = shared.tray.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(t) = tray_guard.as_ref() {
         let _ = t.toggle.set_checked(on);
         if let Ok(img) = Image::from_bytes(if running { ICON_ACTIVE } else { ICON_IDLE }) {
             let _ = t.icon.set_icon(Some(img));
